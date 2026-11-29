@@ -59,7 +59,7 @@ export async function processarAvisosAgendados(sock) {
   // (prioridade explícita, não depende de ordem alfabética do tipo).
   const { data: candidatos, error } = await supabase
     .from('whatsapp_avisos_agendados')
-    .select('id, tipo, topico, signup_ids, mensagem, midia_url, midia_mime, midia_nome, enviar_em, criado_em')
+    .select('id, tipo, topico, signup_ids, mensagem, midia_url, midia_mime, midia_nome, enviar_em, mencionar_todos, criado_em')
     .eq('status', 'pendente')
     .lte('enviar_em', new Date().toISOString())
     .order('enviar_em', { ascending: true })
@@ -94,7 +94,12 @@ export async function processarAvisosAgendados(sock) {
     }
 
     try {
-      await enviarMsg(sock, grupo.group_jid, conteudoMensagem(aviso))
+      const conteudo = conteudoMensagem(aviso)
+      if (aviso.mencionar_todos) {
+        const meta = await sock.groupMetadata(grupo.group_jid)
+        conteudo.mentions = meta.participants.map((p) => p.id)
+      }
+      await enviarMsg(sock, grupo.group_jid, conteudo)
       await supabase.from('whatsapp_avisos_agendados').update({ status: 'concluido', concluido_em: new Date().toISOString() }).eq('id', aviso.id)
     } catch (erro) {
       console.error('processarAvisosAgendados (grupo):', erro)
