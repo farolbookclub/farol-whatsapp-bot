@@ -153,6 +153,13 @@ async function processarAudioPendente(client, grupo, transcriberId, row) {
   }
 }
 
+// Pendente por mais tempo que isso (ex.: o bot ficou horas fora do ar e só
+// agora reiniciou) não compensa mais transcrever: a conversa já passou,
+// ninguém espera mais aquilo. Em vez de mandar uma penca de transcrições
+// atrasadas sem necessidade quando o bot volta, só marca como "expirado"
+// (sem postar nada no grupo).
+const LIMITE_IDADE_TRANSCRICAO_MS = 15 * 60 * 1000
+
 // Processa 1 áudio pendente de cada vez (evita misturar a resposta de um
 // áudio com a de outro, já que a correlação é por "respondeu a essa
 // mensagem que eu mandei").
@@ -164,12 +171,21 @@ async function processarFilaTranscricoes(client, grupo, transcriberId) {
     for (;;) {
       const { data: proximo } = await supabase
         .from('transcricoes_pendentes')
-        .select('id, audio_url')
+        .select('id, audio_url, criado_em')
         .eq('status', 'pendente')
         .order('criado_em', { ascending: true })
         .limit(1)
         .maybeSingle()
       if (!proximo) break
+      const idadeMs = Date.now() - new Date(proximo.criado_em).getTime()
+      if (idadeMs > LIMITE_IDADE_TRANSCRICAO_MS) {
+        await atualizarTranscricao(proximo.id, {
+          status: 'expirado',
+          erro: 'ficou pendente tempo demais (bot fora do ar) — não processado pra não mandar atrasado',
+          concluido_em: new Date().toISOString(),
+        })
+        continue
+      }
       await processarAudioPendente(client, grupo, transcriberId, proximo)
     }
   } finally {
