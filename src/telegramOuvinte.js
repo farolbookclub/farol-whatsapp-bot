@@ -158,7 +158,7 @@ async function processarAudioPendente(client, grupo, transcriberId, row) {
 // ninguém espera mais aquilo. Em vez de mandar uma penca de transcrições
 // atrasadas sem necessidade quando o bot volta, só marca como "expirado"
 // (sem postar nada no grupo).
-const LIMITE_IDADE_TRANSCRICAO_MS = 15 * 60 * 1000
+const LIMITE_IDADE_TRANSCRICAO_MS = 5 * 60 * 1000
 
 // Processa 1 áudio pendente de cada vez (evita misturar a resposta de um
 // áudio com a de outro, já que a correlação é por "respondeu a essa
