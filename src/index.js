@@ -8,7 +8,6 @@ import { vincularContaPorCodigo, inscricaoDoJid, vincularPorNumero, registrarInt
 import { supabase } from './supabase.js'
 import { WHATSAPP_PHONE_NUMBER } from './config.js'
 import { iniciarEscutaLeitura, postarProgresso } from './avisoLeitura.js'
-import { processarAudioGrupo, processarComandoTranscreve, processarAudioPV, processarComandoTranscrevePV, iniciarEscutaTranscricoes } from './transcricao.js'
 import { iniciarOuvinteTelegram } from './telegramOuvinte.js'
 import { processarAvisosPendentes } from './avisos.js'
 import { processarAvisosAgendados } from './avisosAgendados.js'
@@ -154,21 +153,6 @@ async function handleGroupMessage(sock, m, groupJid) {
   // Texto, figurinha, voto em enquete (e também áudio, foto etc.) contam.
   if (!m.message?.reactionMessage) await registrarInteracao(participant)
 
-  if (m.message?.audioMessage) {
-    await processarAudioGrupo(m, groupJid, topico)
-    return
-  }
-
-  // "/transcreve" (com ou sem barra, podendo vir depois de mencionar o bot
-  // tipo "@Faroleiro transcreve") respondendo um áudio pede a transcrição
-  // manual daquele áudio específico. Não confirma nada — só processa calado
-  // e manda a transcrição quando sair.
-  const textoSemMencao = texto.replace(/^(@[\d\s,]+)+/, '').trim()
-  if (/^\/?transcreve\b/i.test(textoSemMencao)) {
-    await processarComandoTranscreve(m, groupJid, topico)
-    return
-  }
-
   await guardarMensagem({
     groupJid,
     topico,
@@ -273,17 +257,6 @@ async function handleDM(sock, m, jid) {
   const inscricao = await inscricaoDoJid(jid)
   if (!inscricao) return
 
-  // Áudio mandado direto no privado, ou /transcreve respondendo um áudio no
-  // privado: transcreve igual no grupo, mas devolve aqui mesmo, sem avisar nada.
-  if (m.message?.audioMessage) {
-    await processarAudioPV(m, jid)
-    return
-  }
-  if (/^\/?transcreve\b/i.test(texto)) {
-    await processarComandoTranscrevePV(m, jid)
-    return
-  }
-
   if (/^\/ajuda$/i.test(texto)) {
     await enviarMsg(sock, jid, { text: `*Comandos*\n\n${AJUDA_COMANDOS}` })
     return
@@ -377,7 +350,6 @@ async function connectToWhatsApp() {
       if (!escutaLeituraIniciada) {
         escutaLeituraIniciada = true
         iniciarEscutaLeitura(() => sockAtual)
-        iniciarEscutaTranscricoes(() => sockAtual)
         iniciarOuvinteTelegram().catch((erro) => console.error('ouvinte do Telegram:', erro))
       }
       try {
